@@ -15,8 +15,16 @@ Ten etap nie pobiera jeszcze wyników meczów z football-data.org. Profile dodaj
 - Rejestracja, logowanie i wylogowanie.
 - Chroniony pulpit pod adresem `/dashboard`; niezalogowany użytkownik zostaje przekierowany do formularza logowania.
 - Dodawanie, wyświetlanie i usuwanie obserwowanych lig, klubów i zawodników.
+- Zapisywanie prywatnej notatki (do 200 znaków) przy każdym obserwowanym profilu.
+- Oznaczanie profili jako priorytetowe i zdejmowanie priorytetu.
 - Prywatna lista przypisana do konta; użytkownik nie może odczytać ani zmienić listy innego konta.
-- Maksymalnie 100 profili na konto; duplikaty tego samego rodzaju nie są dozwolone.
+- Maksymalnie 100 profili i 3 profile priorytetowe na konto; duplikaty tego samego rodzaju nie są dozwolone.
+
+## Etap IV
+
+Proces rozbudowany w etapie IV to zarządzanie prywatną listą obserwowanych profili. Użytkownik może zapisać notatkę do profilu oraz oznaczyć go jako priorytetowy. Serwer sprawdza właściciela profilu przed zapisem i nie pozwala przekroczyć limitu 3 priorytetów na konto. Odrzucona zmiana zwraca konkretny komunikat i nie nadpisuje wcześniej zapisanych danych.
+
+Ręczne testy wykonano w działającej aplikacji 7 grudnia 2026 r. Kroki, wyniki i trzy podpisane zrzuty ekranu przygotowano w materiale do oddania na Teams.
 
 ## Zabezpieczenia
 
@@ -60,9 +68,10 @@ Uruchom `npm test`. Testy integracyjne sprawdzają:
 - rejestrację, skrót Argon2id, sesję i token CSRF,
 - odrzucanie niepoprawnego hasła i duplikatu konta,
 - przekierowanie z chronionego pulpitu i blokadę API bez logowania,
-- dodawanie/listowanie/usuwanie profili, duplikaty oraz izolację list dwóch kont.
+- dodawanie/listowanie/usuwanie profili, duplikaty oraz izolację list dwóch kont,
+- zapisywanie notatek, limit trzech priorytetów i zachowanie danych po odrzuceniu zmiany.
 
-Ostatni lokalny wynik: **4 testy zaliczone, 0 błędów**.
+Ostatni lokalny wynik: **5 testów zaliczonych, 0 błędów** (`npm test`).
 
 ## Git i publikacja na GitHubie
 

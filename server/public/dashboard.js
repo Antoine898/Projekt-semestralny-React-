@@ -2,6 +2,7 @@ const favoriteForm = document.querySelector("#favorite-form");
 const favoriteList = document.querySelector("#favorite-list");
 const favoriteStatus = document.querySelector("#favorite-status");
 const favoriteCount = document.querySelector("#favorite-count");
+const priorityCount = document.querySelector("#priority-count");
 const emptyMessage = document.querySelector("#empty-message");
 const addButton = document.querySelector("#add-button");
 const kindLabels = { league: "Liga", club: "Klub", player: "Zawodnik" };
@@ -31,6 +32,7 @@ async function api(url, options = {}) {
 function renderFavorites(favorites) {
   favoriteList.replaceChildren();
   favoriteCount.textContent = `${favorites.length} / 100`;
+  priorityCount.textContent = `Priorytety: ${favorites.filter((favorite) => favorite.isPriority).length} / 3`;
   emptyMessage.hidden = favorites.length > 0;
 
   for (const favorite of favorites) {
@@ -46,6 +48,65 @@ function renderFavorites(favorites) {
     name.className = "favorite-name";
     name.textContent = favorite.name;
     details.append(kind, name);
+
+    if (favorite.note) {
+      const note = document.createElement("p");
+      note.className = "favorite-note";
+      note.textContent = favorite.note;
+      details.append(note);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "favorite-actions";
+    const noteInput = document.createElement("textarea");
+    noteInput.className = "note-input";
+    noteInput.rows = 2;
+    noteInput.maxLength = 200;
+    noteInput.placeholder = "Dodaj własną notatkę";
+    noteInput.value = favorite.note;
+    noteInput.setAttribute("aria-label", `Notatka do profilu: ${favorite.name}`);
+
+    const saveNoteButton = document.createElement("button");
+    saveNoteButton.className = "action-button";
+    saveNoteButton.type = "button";
+    saveNoteButton.textContent = "Zapisz notatkę";
+    saveNoteButton.addEventListener("click", async () => {
+      saveNoteButton.disabled = true;
+      try {
+        await api(`/api/favorites/${favorite.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ note: noteInput.value })
+        });
+        await refreshFavorites();
+        showStatus("Notatkę zapisano.", true);
+      } catch (error) {
+        showStatus(error.message);
+        saveNoteButton.disabled = false;
+      }
+    });
+
+    const priorityButton = document.createElement("button");
+    priorityButton.className = "action-button";
+    priorityButton.type = "button";
+    priorityButton.textContent = favorite.isPriority ? "Usuń priorytet" : "Oznacz priorytetem";
+    priorityButton.setAttribute("aria-pressed", String(Boolean(favorite.isPriority)));
+    priorityButton.addEventListener("click", async () => {
+      priorityButton.disabled = true;
+      try {
+        await api(`/api/favorites/${favorite.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ isPriority: !favorite.isPriority })
+        });
+        await refreshFavorites();
+        showStatus(
+          favorite.isPriority ? "Priorytet usunięto." : "Profil oznaczono jako priorytetowy.",
+          true
+        );
+      } catch (error) {
+        showStatus(error.message);
+        priorityButton.disabled = false;
+      }
+    });
 
     const removeButton = document.createElement("button");
     removeButton.className = "remove-button";
@@ -64,7 +125,8 @@ function renderFavorites(favorites) {
       }
     });
 
-    item.append(details, removeButton);
+    actions.append(noteInput, saveNoteButton, priorityButton, removeButton);
+    item.append(details, actions);
     favoriteList.append(item);
   }
 }

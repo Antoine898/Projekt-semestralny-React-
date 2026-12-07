@@ -33,6 +33,8 @@ function initializeDatabase(db) {
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       kind TEXT NOT NULL CHECK (kind IN ('league', 'club', 'player')),
       name TEXT NOT NULL COLLATE NOCASE,
+      note TEXT NOT NULL DEFAULT '',
+      is_priority INTEGER NOT NULL DEFAULT 0 CHECK (is_priority IN (0, 1)),
       created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
       UNIQUE (user_id, kind, name)
     );
@@ -44,6 +46,13 @@ function initializeDatabase(db) {
     );
     CREATE INDEX IF NOT EXISTS auth_sessions_expires_at ON auth_sessions (expires_at);
   `);
+  const favoriteColumns = new Set(db.pragma("table_info(favorites)").map((column) => column.name));
+  if (!favoriteColumns.has("note")) {
+    db.exec("ALTER TABLE favorites ADD COLUMN note TEXT NOT NULL DEFAULT ''");
+  }
+  if (!favoriteColumns.has("is_priority")) {
+    db.exec("ALTER TABLE favorites ADD COLUMN is_priority INTEGER NOT NULL DEFAULT 0 CHECK (is_priority IN (0, 1))");
+  }
 }
 
 class SQLiteSessionStore extends session.Store {
@@ -166,7 +175,7 @@ async function createApp({
     "INSERT INTO users (email, password_hash) VALUES (?, ?)"
   );
   const listFavorites = db.prepare(
-    "SELECT id, kind, name, created_at AS createdAt FROM favorites " +
+    "SELECT id, kind, name, note, is_priority AS isPriority, created_at AS createdAt FROM favorites " +
     "WHERE user_id = ? ORDER BY created_at DESC, id DESC"
   );
   const countFavorites = db.prepare(
@@ -176,8 +185,30 @@ async function createApp({
     "INSERT INTO favorites (user_id, kind, name) VALUES (?, ?, ?)"
   );
   const findFavorite = db.prepare(
-    "SELECT id, kind, name, created_at AS createdAt FROM favorites WHERE id = ? AND user_id = ?"
+    "SELECT id, kind, name, note, is_priority AS isPriority, created_at AS createdAt " +
+    "FROM favorites WHERE id = ? AND user_id = ?"
   );
+  const countPriorityFavorites = db.prepare(
+    "SELECT COUNT(*) AS count FROM favorites WHERE user_id = ? AND is_priority = 1"
+  );
+  const updateFavoriteNote = db.prepare(
+    "UPDATE favorites SET note = ? WHERE id = ? AND user_id = ?"
+  );
+  const updateFavoritePriority = db.prepare(
+    "UPDATE favorites SET is_priority = ? WHERE id = ? AND user_id = ?"
+  );
+  const updateFavorite = db.transaction((userId, favoriteId, updates) => {
+    const favorite = findFavorite.get(favoriteId, userId);
+    if (!favorite) return { error: "not-found" };
+    if (updates.isPriority === true && !favorite.isPriority && countPriorityFavorites.get(userId).count >= 3) {
+      return { error: "priority-limit" };
+    }
+    if (Object.hasOwn(updates, "note")) updateFavoriteNote.run(updates.note, favoriteId, userId);
+    if (Object.hasOwn(updates, "isPriority")) {
+      updateFavoritePriority.run(updates.isPriority ? 1 : 0, favoriteId, userId);
+    }
+    return { favorite: findFavorite.get(favoriteId, userId) };
+  });
   const deleteFavorite = db.prepare(
     "DELETE FROM favorites WHERE id = ? AND user_id = ?"
   );
@@ -417,6 +448,42 @@ async function createApp({
       }
       throw error;
     }
+  });
+
+  app.patch("/api/favorites/:id", requireCsrf, requireAuthentication, (req, res) => {
+    if (!/^[1-9]\d*$/.test(req.params.id) || !Number.isSafeInteger(Number(req.params.id))) {
+      return res.status(400).json({ error: "Nieprawidłowy identyfikator profilu." });
+    }
+    const body = req.body || {};
+    const updates = {};
+    if (Object.hasOwn(body, "note")) {
+      if (
+        typeof body.note !== "string" ||
+        [...body.note].length > 200 ||
+        /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(body.note)
+      ) {
+        return res.status(400).json({ error: "Notatka może mieć maksymalnie 200 znaków." });
+      }
+      updates.note = body.note.trim();
+    }
+    if (Object.hasOwn(body, "isPriority")) {
+      if (typeof body.isPriority !== "boolean") {
+        return res.status(400).json({ error: "Nieprawidłowa wartość priorytetu." });
+      }
+      updates.isPriority = body.isPriority;
+    }
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ error: "Podaj notatkę lub ustaw priorytet profilu." });
+    }
+
+    const result = updateFavorite.immediate(req.session.userId, Number(req.params.id), updates);
+    if (result.error === "not-found") {
+      return res.status(404).json({ error: "Nie znaleziono obserwowanego profilu." });
+    }
+    if (result.error === "priority-limit") {
+      return res.status(409).json({ error: "Możesz oznaczyć jako priorytetowe maksymalnie 3 profile. Usuń priorytet z innego profilu i spróbuj ponownie." });
+    }
+    return res.json({ favorite: result.favorite });
   });
 
   app.delete("/api/favorites/:id", requireCsrf, requireAuthentication, (req, res) => {

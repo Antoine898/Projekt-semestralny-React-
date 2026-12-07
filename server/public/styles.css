@@ -154,12 +154,19 @@ footer a { color: #aab6cd; text-decoration-color: #53627d; text-underline-offset
 .dashboard-card h2 { margin: 0; font-size: 17px; }
 .favorite-form { margin-top: 18px; }
 .list-heading { display: flex; align-items: center; justify-content: space-between; margin: 24px 0 12px; }
+.list-counts { display: grid; justify-items: end; gap: 4px; }
 .count { color: #8492ad; font-size: 12px; }
 .favorite-list { display: grid; gap: 8px; margin: 0 0 18px; padding: 0; list-style: none; }
-.favorite-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid #2c3d5a; border-radius: 9px; background: #111d34; }
+.favorite-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 12px; border: 1px solid #2c3d5a; border-radius: 9px; background: #111d34; }
 .favorite-details { display: grid; gap: 3px; min-width: 0; }
 .favorite-kind { color: #49d7a9; font-size: 11px; font-weight: 700; }
 .favorite-name { overflow-wrap: anywhere; color: #edf2ff; font-size: 14px; }
+.favorite-note { margin: 5px 0 0; color: #aab6cd; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.favorite-actions { display: grid; flex: 0 1 190px; gap: 6px; }
+.note-input { width: 100%; min-height: 52px; resize: vertical; padding: 8px; border: 1px solid #344562; border-radius: 7px; background: #101a31; color: #fff; font: inherit; font-size: 12px; }
+.action-button { min-height: 32px; padding: 6px 9px; border: 1px solid #3b665f; border-radius: 7px; background: #193b3a; color: #b9f1dc; cursor: pointer; font: inherit; font-size: 11px; }
+.action-button:hover { background: #214e47; }
+.action-button:disabled { cursor: wait; opacity: .7; }
 .remove-button { flex: 0 0 auto; padding: 7px 10px; border: 1px solid #68424a; border-radius: 7px; background: #352833; color: #ffc2c4; cursor: pointer; font: inherit; font-size: 12px; }
 .remove-button:hover { background: #4a3038; }
 .remove-button:disabled { cursor: wait; opacity: .7; }
@@ -168,4 +175,6 @@ footer a { color: #aab6cd; text-decoration-color: #53627d; text-underline-offset
 @media (max-width: 480px) {
   .page { padding-inline: 14px; }
   .card { padding: 27px 22px; }
+  .favorite-item { flex-direction: column; }
+  .favorite-actions { width: 100%; flex-basis: auto; }
 }

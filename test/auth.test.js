@@ -184,6 +184,11 @@ test("pulpit jest chroniony, a lista profili należy wyłącznie do jej właści
     method: "DELETE"
   });
   assert.equal(forbiddenDelete.response.status, 404);
+  const forbiddenUpdate = await request(`/api/favorites/${favoriteId}`, {
+    method: "PATCH",
+    body: { note: "Nie moja notatka" }
+  });
+  assert.equal(forbiddenUpdate.response.status, 404);
   assert.deepEqual((await request("/api/favorites")).data.favorites, []);
 
   await request("/api/logout", { method: "POST" });
@@ -199,4 +204,58 @@ test("pulpit jest chroniony, a lista profili należy wyłącznie do jej właści
   const removed = await request(`/api/favorites/${favoriteId}`, { method: "DELETE" });
   assert.equal(removed.response.status, 204);
   assert.deepEqual((await request("/api/favorites")).data.favorites, []);
+});
+
+test("notatki są zapisywane, a limit priorytetów odrzuca zmianę bez utraty danych", async () => {
+  cookie = "";
+  const csrfResponse = await request("/api/csrf");
+  csrfToken = csrfResponse.data.csrfToken;
+  const registered = await request("/api/register", {
+    method: "POST",
+    body: { email: "carol@example.com", password: "jeszcze-inne-haslo" }
+  });
+  assert.equal(registered.response.status, 201);
+  csrfToken = registered.data.csrfToken;
+
+  const profiles = [];
+  for (const [kind, name] of [
+    ["club", "FC Barcelona"],
+    ["league", "Premier League"],
+    ["club", "AC Milan"],
+    ["player", "Robert Lewandowski"]
+  ]) {
+    const added = await request("/api/favorites", {
+      method: "POST",
+      body: { kind, name }
+    });
+    assert.equal(added.response.status, 201);
+    profiles.push(added.data.favorite);
+  }
+
+  const note = await request(`/api/favorites/${profiles[0].id}`, {
+    method: "PATCH",
+    body: { note: "Obserwować wyniki w tym sezonie" }
+  });
+  assert.equal(note.response.status, 200);
+  assert.equal(note.data.favorite.note, "Obserwować wyniki w tym sezonie");
+
+  for (const profile of profiles.slice(0, 3)) {
+    const priority = await request(`/api/favorites/${profile.id}`, {
+      method: "PATCH",
+      body: { isPriority: true }
+    });
+    assert.equal(priority.response.status, 200);
+    assert.equal(priority.data.favorite.isPriority, 1);
+  }
+
+  const rejected = await request(`/api/favorites/${profiles[3].id}`, {
+    method: "PATCH",
+    body: { note: "Ta notatka nie powinna się zapisać", isPriority: true }
+  });
+  assert.equal(rejected.response.status, 409);
+  assert.match(rejected.data.error, /maksymalnie 3 profile/);
+  const savedProfiles = (await request("/api/favorites")).data.favorites;
+  assert.equal(savedProfiles.find((profile) => profile.id === profiles[3].id).note, "");
+  assert.equal(savedProfiles.find((profile) => profile.id === profiles[3].id).isPriority, 0);
+  assert.equal(savedProfiles.find((profile) => profile.id === profiles[0].id).note, "Obserwować wyniki w tym sezonie");
 });
